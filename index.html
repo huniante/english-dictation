@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>商务英语默写</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "PingFang SC", sans-serif; background: #f5f3ee; color: #222; display: flex; justify-content: center; min-height: 100vh; }
+  .wrap { width: 100%; max-width: 560px; padding: 32px 20px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #888; font-size: 13px; margin-bottom: 20px; }
+  .bar { height: 8px; background: #e2ddd2; border-radius: 4px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #3a7d5c; width: 0; transition: width .3s; }
+  .stats { display: flex; justify-content: space-between; font-size: 13px; color: #666; margin: 8px 0 24px; }
+  .card { background: #fff; border-radius: 14px; padding: 32px 24px; box-shadow: 0 2px 10px rgba(0,0,0,.06); text-align: center; }
+  .tag { display: inline-block; font-size: 12px; color: #b5651d; background: #fbeee0; padding: 2px 8px; border-radius: 10px; margin-bottom: 10px; visibility: hidden; }
+  .tag.on { visibility: visible; }
+  .cn { font-size: 32px; font-weight: 600; margin-bottom: 8px; }
+  .hint { font-size: 13px; color: #999; min-height: 18px; margin-bottom: 18px; }
+  input { width: 100%; font-size: 22px; padding: 12px; border: 2px solid #ddd; border-radius: 10px; text-align: center; outline: none; font-family: inherit; }
+  input:focus { border-color: #3a7d5c; }
+  input.ok { border-color: #3a7d5c; background: #eef7f1; }
+  input.bad { border-color: #c0392b; background: #fdf0ee; }
+  .fb { min-height: 64px; margin-top: 16px; font-size: 16px; line-height: 1.6; }
+  .fb .right { color: #3a7d5c; font-weight: 600; }
+  .fb .ans { font-size: 22px; letter-spacing: 1px; }
+  .fb .ans b { color: #c0392b; text-decoration: underline; }
+  .fb .tip { font-size: 13px; color: #888; }
+  .btns { display: flex; gap: 10px; justify-content: center; margin-top: 8px; }
+  button { font-size: 14px; padding: 8px 14px; border-radius: 8px; border: 1px solid #ccc; background: #fff; cursor: pointer; font-family: inherit; }
+  button.main { background: #3a7d5c; color: #fff; border-color: #3a7d5c; }
+  @media (max-width: 480px) { .btns button { font-size: 12px; padding: 8px 8px; white-space: nowrap; } .cn { font-size: 28px; } }
+  .modes { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .modes button.on { background: #222; color: #fff; border-color: #222; }
+  .done { text-align: center; padding: 20px 0; }
+  .done h2 { margin: 0 0 10px; }
+  .list { text-align: left; margin-top: 16px; font-size: 14px; color: #555; columns: 2; }
+  .foot { font-size: 12px; color: #aaa; margin-top: 20px; text-align: center; line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>商务英语默写</h1>
+  <div class="sub">看中文，打出英文。答错的词会反复出现，连续答对 2 次才算掌握。</div>
+
+  <div class="modes" id="modes">
+    <button data-mode="weak">只练易错词</button>
+    <button data-mode="all">全部单词</button>
+    <button data-mode="sent">句子</button>
+  </div>
+
+  <div class="bar"><i id="bar"></i></div>
+  <div class="stats"><span id="prog"></span><span id="acc"></span></div>
+
+  <div class="card" id="card">
+    <div class="tag" id="tag">上次写错过</div>
+    <div class="cn" id="cn"></div>
+    <div class="hint" id="hint"></div>
+    <input id="inp" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="输入英文，回车确认">
+    <div class="fb" id="fb"></div>
+    <div class="btns">
+      <button id="hintBtn">提示首字母</button>
+      <button id="sayBtn">🔊 听发音</button>
+      <button id="skipBtn">不会，看答案</button>
+    </div>
+  </div>
+
+  <div class="foot">回车提交 · 答错后照着答案再打一遍才能继续 · 进度自动保存在本浏览器<br>
+    <a href="#" id="reset" style="color:#aaa">清空进度重新开始</a></div>
+</div>
+
+<script>
+// [中文, 英文(可多个答案用 | 分隔), 是否易错词, 小提示]
+const WORDS = [
+  ["联系（动词）", "contact", 1, "不是 call me"],
+  ["商务", "business", 0],
+  ["旅行", "travel", 0],
+  ["工业 / 产业", "industry", 1, "in-dus-try"],
+  ["产业（复数）", "industries", 1, "y 结尾：去 y 加 ies"],
+  ["参访", "visit", 0],
+  ["供应链", "supply chain", 0],
+  ["具体的 / 详细的", "specific", 0],
+  ["主题", "theme", 0],
+  ["探索", "explore", 0],
+  ["旅程", "journey", 1],
+  ["理解", "understand", 0],
+  ["国际的", "international", 1],
+  ["实现 / 达成", "achieve", 1, "不是“到达”"],
+  ["体验 / 经历", "experience", 0],
+  ["计划", "plan", 0],
+  ["开始", "start", 0],
+  ["寻找", "find", 0],
+  ["有意义的", "meaningful", 1, "meaning + ful"],
+  ["合作伙伴", "partner", 1],
+  ["合作关系", "partnership", 1, "partner + ship"],
+  ["专业的", "professional", 0],
+  ["卓越", "excellence", 1, "不是“联系”"],
+  ["以人为本", "people-first|people first", 1, "first：i 在 r 前面"],
+  ["创新", "innovation", 1, "in-no-va-tion"],
+  ["联系我们（短语）", "get in touch", 1],
+  ["邮箱", "email|e-mail", 1, "e + mail"],
+  ["地址", "address", 1, "两个 d，两个 s"],
+  ["杭州", "Hangzhou", 0],
+  ["工作日", "workday|work day|weekday", 0],
+  ["周一", "Monday", 0],
+  ["周三", "Wednesday", 1, "Wed-nes-day，d 不发音"],
+  ["周四", "Thursday", 0],
+  ["周五", "Friday", 0],
+  ["周六", "Saturday", 1],
+  ["信息", "information", 0],
+  ["发现 / 发掘", "discover", 0],
+  ["目标", "goal|objective", 0],
+  ["需求", "needs|need", 0],
+  ["科学", "science", 0],
+  ["服务", "service", 0],
+  ["客户", "client|customer", 0],
+  ["商务考察", "business exploration", 1],
+  ["机会", "opportunity", 1, "不是 program"],
+  ["新的", "new", 1, "news 是“新闻”"],
+];
+const SENTS = [
+  ["让我们一起，在中国打造一次有意义的商务体验。", "Let's work together to create a meaningful business experience in China."],
+  ["探索中国的产业，发现新的商业机会。", "Explore China's industries and discover new business opportunities."],
+  ["联系我们，开启你的中国商务考察之旅。", "Get in touch with us to start your business exploration in China."],
+];
+
+const KEY = "hnt-dictation-v1";
+let S = JSON.parse(localStorage.getItem(KEY) || "null") || { mode: "weak", seen: {} };
+let queue = [], cur = null, mastered = 0, state = "ask", tries = 0, correct = 0, hintN = 0;
+
+const $ = id => document.getElementById(id);
+const norm = s => s.toLowerCase().replace(/[.,!?;:"'’‘]/g, "").replace(/\s+/g, " ").trim();
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+
+function pool() {
+  if (S.mode === "sent") return SENTS.map(([cn, en]) => ({ cn, en: [en], weak: 0, tip: "", id: "s:" + en }));
+  return WORDS.filter(w => S.mode === "all" || w[2])
+    .map(([cn, en, weak, tip]) => ({ cn, en: en.split("|"), weak, tip: tip || "", id: "w:" + cn }));
+}
+
+function start() {
+  const items = pool();
+  // 每个词需要连续答对 2 次；按随机顺序
+  queue = items.map(it => ({ ...it, streak: 0, wrong: 0 })).sort(() => Math.random() - .5);
+  S.total = queue.length; tries = 0; correct = 0; mastered = 0;
+  document.querySelectorAll("#modes button").forEach(b => b.classList.toggle("on", b.dataset.mode === S.mode));
+  save(); next();
+}
+
+function next() {
+  if (!queue.length) return finish();
+  cur = queue.shift(); state = "ask"; hintN = 0;
+  $("cn").textContent = cur.cn;
+  $("cn").style.fontSize = S.mode === "sent" ? "20px" : "32px";
+  $("hint").textContent = cur.streak === 1 ? "再答对一次就掌握了" : "";
+  $("tag").classList.toggle("on", !!(S.seen[cur.id] && S.seen[cur.id].wrong));
+  $("fb").innerHTML = "";
+  const inp = $("inp"); inp.value = ""; inp.className = ""; inp.placeholder = "输入英文，回车确认"; inp.focus();
+  render();
+}
+
+function render() {
+  $("bar").style.width = (mastered / S.total * 100) + "%";
+  $("prog").textContent = `已掌握 ${mastered} / ${S.total}`;
+  $("acc").textContent = tries ? `正确率 ${Math.round(correct / tries * 100)}%` : "";
+}
+
+function markDiff(typed, ans) {
+  // 把答案中和输入不一致的字母标红
+  let out = "";
+  for (let i = 0; i < ans.length; i++) {
+    const c = ans[i].replace(/</g, "&lt;");
+    out += (typed[i] || "").toLowerCase() === ans[i].toLowerCase() ? c : `<b>${c}</b>`;
+  }
+  return out;
+}
+
+function submit() {
+  const inp = $("inp"), v = norm(inp.value);
+  if (!v && state === "ask") return;
+  if (state === "retype") {
+    if (cur.en.some(a => norm(a) === v)) { inp.className = "ok"; setTimeout(next, 300); }
+    else { inp.className = "bad"; inp.select(); }
+    return;
+  }
+  if (state !== "ask") return;
+  tries++;
+  const ok = cur.en.some(a => norm(a) === v);
+  S.seen[cur.id] = S.seen[cur.id] || { wrong: 0 };
+  if (ok && hintN === 0) {
+    correct++; cur.streak++;
+    inp.className = "ok";
+    $("fb").innerHTML = `<div class="right">✓ 正确</div>` + (cur.en.length > 1 ? `<div class="tip">也可以写：${cur.en.filter(a => norm(a) !== v).join(" / ")}</div>` : "");
+    speak(cur.en[0]);
+    if (cur.streak >= 2) mastered++; else queue.splice(Math.min(queue.length, 4 + Math.floor(Math.random() * 4)), 0, cur);
+    state = "done"; save(); render(); setTimeout(next, 900);
+  } else {
+    wrong(ok ? "用了提示，不算掌握" : null);
+  }
+}
+
+function wrong(msg) {
+  const inp = $("inp");
+  cur.streak = 0; cur.wrong++;
+  S.seen[cur.id] = S.seen[cur.id] || { wrong: 0 };
+  S.seen[cur.id].wrong++; save();
+  inp.className = "bad";
+  const typed = norm(inp.value);
+  $("fb").innerHTML =
+    `<div class="ans">${markDiff(typed, cur.en[0])}</div>` +
+    `<div class="tip">${msg || (typed ? "你写的是：" + typed.replace(/</g, "&lt;") : "")}${cur.tip ? "　·　" + cur.tip : ""}</div>` +
+    `<div class="tip">照着上面的答案再打一遍，回车继续</div>`;
+  speak(cur.en[0]);
+  // 3 个词之后再考一次
+  queue.splice(Math.min(queue.length, 3), 0, cur);
+  state = "retype";
+  inp.value = ""; inp.placeholder = "照着答案打一遍"; setTimeout(() => inp.className = "", 600); inp.focus();
+  render();
+}
+
+function finish() {
+  state = "done";
+  const weakList = Object.entries(S.seen).filter(([, v]) => v.wrong).map(([k]) => k.slice(2));
+  $("card").innerHTML = `<div class="done"><h2>🎉 这一轮全部掌握</h2>
+    <div>共答 ${tries} 次，正确率 ${tries ? Math.round(correct / tries * 100) : 0}%</div>
+    ${weakList.length ? `<div class="list">${weakList.map(w => "· " + w).join("<br>")}</div><div class="tip" style="color:#888;font-size:13px;margin-top:10px">上面是累计写错过的，明天再练一轮</div>` : ""}
+    <div class="btns" style="margin-top:20px"><button class="main" onclick="location.reload()">再来一轮</button></div></div>`;
+  $("bar").style.width = "100%"; $("prog").textContent = `已掌握 ${S.total} / ${S.total}`;
+}
+
+function speak(t) {
+  if (!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(t); u.lang = "en-US"; u.rate = .85;
+  speechSynthesis.speak(u);
+}
+
+$("inp").addEventListener("keydown", e => { if (e.key === "Enter") submit(); });
+$("sayBtn").onclick = () => { speak(cur.en[0]); $("inp").focus(); };
+$("hintBtn").onclick = () => {
+  if (state !== "ask") return;
+  hintN++;
+  $("hint").textContent = "提示：" + cur.en[0].slice(0, hintN + (S.mode === "sent" ? 10 : 0)) + "…";
+  $("inp").focus();
+};
+$("skipBtn").onclick = () => { if (state === "ask") { tries++; wrong("没关系，记住它"); } };
+document.querySelectorAll("#modes button").forEach(b => b.onclick = () => { S.mode = b.dataset.mode; start(); });
+$("reset").onclick = e => { e.preventDefault(); if (confirm("清空所有记录？")) { localStorage.removeItem(KEY); location.reload(); } };
+
+start();
+</script>
+</body>
+</html>
